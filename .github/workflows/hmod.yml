@@ -5,8 +5,6 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/hmod.yml"
-      - "docs/IMPLEMENTATION_STATUS.md"
-      - "README.md"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +16,7 @@ concurrency:
 
 jobs:
   package:
-    name: Package native .hmod scaffold
+    name: Package native .hmod
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,22 +28,36 @@ jobs:
       - name: Install Horizon mod CLI
         run: cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
 
-      - name: Generate pinned native mod project
-        run: cargo horizon-mod new horizon-account-switcher --template native
+      - name: Generate native mod pinned to a published SDK
+        run: cargo horizon-mod new horizon-account-switcher --template native --horizon nightly-2026-11-22
+
+      - name: Validate generated project and SDK
+        working-directory: horizon-account-switcher
+        run: cargo horizon-mod check
 
       - name: Package .hmod
         working-directory: horizon-account-switcher
         run: cargo horizon-mod build
 
-      - name: Verify package exists
+      - name: Verify and identify package
+        id: package
+        shell: bash
         run: |
-          test -s horizon-account-switcher/target/horizon-mod/horizon_account_switcher.hmod
-          ls -lh horizon-account-switcher/target/horizon-mod/
+          set -euo pipefail
+          mapfile -t files < <(find horizon-account-switcher/target/horizon-mod -maxdepth 1 -type f -name '*.hmod' -print)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Expected exactly one .hmod, found ${#files[@]}"
+            printf '%s\n' "${files[@]}"
+            exit 1
+          fi
+          test -s "${files[0]}"
+          echo "file=${files[0]}" >> "$GITHUB_OUTPUT"
+          sha256sum "${files[0]}"
 
-      - name: Upload .hmod artifact
+      - name: Upload downloadable .hmod
         uses: actions/upload-artifact@v4
         with:
-          name: horizon-account-switcher-hmod-prototype
-          path: horizon-account-switcher/target/horizon-mod/*.hmod
+          name: Horizon-Account-Switcher-hmod
+          path: ${{ steps.package.outputs.file }}
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
