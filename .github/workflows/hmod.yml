@@ -1,0 +1,51 @@
+name: Build Horizon .hmod prototype
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hmod.yml"
+      - "docs/IMPLEMENTATION_STATUS.md"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horizon-hmod-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package native .hmod scaffold
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust 1.95+
+        uses: dtolnay/rust-toolchain@1.95
+
+      - name: Install Horizon mod CLI
+        run: cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+
+      - name: Generate pinned native mod project
+        run: cargo horizon-mod new horizon-account-switcher --template native
+
+      - name: Package .hmod
+        working-directory: horizon-account-switcher
+        run: cargo horizon-mod build
+
+      - name: Verify package exists
+        run: |
+          test -s horizon-account-switcher/target/horizon-mod/horizon_account_switcher.hmod
+          ls -lh horizon-account-switcher/target/horizon-mod/
+
+      - name: Upload .hmod artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-account-switcher-hmod-prototype
+          path: horizon-account-switcher/target/horizon-mod/*.hmod
+          if-no-files-found: error
+          retention-days: 14
