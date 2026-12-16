@@ -35,6 +35,15 @@ jobs:
         working-directory: horizon-account-switcher
         run: cargo horizon-mod check
 
+      - name: Inspect available authentication and client hooks
+        working-directory: horizon-account-switcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo horizon-mod hooks auth | tee "$RUNNER_TEMP/horizon-auth-hooks.txt"
+          cargo horizon-mod hooks screen | tee "$RUNNER_TEMP/horizon-screen-hooks.txt"
+          cargo horizon-mod hooks client | tee "$RUNNER_TEMP/horizon-client-hooks.txt"
+
       - name: Package .hmod
         working-directory: horizon-account-switcher
         run: cargo horizon-mod build
