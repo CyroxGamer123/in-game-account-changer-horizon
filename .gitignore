@@ -1,2 +1,5 @@
-.horizon/sdk/
-target/
+/target
+Cargo.lock
+.horizon/
+*.hmod
+*.hnmod
